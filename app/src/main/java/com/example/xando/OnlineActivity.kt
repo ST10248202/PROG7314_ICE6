@@ -1,125 +1,129 @@
 package com.example.xando
 
 import android.os.Bundle
-import android.view.View
 import android.widget.Button
+import android.widget.EditText
 import android.widget.GridLayout
-import android.widget.Toast
-import androidx.activity.enableEdgeToEdge
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import com.google.firebase.database.DataSnapshot
-import com.google.firebase.database.DatabaseError
-import com.google.firebase.database.DatabaseReference
-import com.google.firebase.database.FirebaseDatabase
-import com.google.firebase.database.ValueEventListener
+import com.google.firebase.database.*
 
 class OnlineActivity : AppCompatActivity() {
 
-    private lateinit var dbRef: DatabaseReference
-    private lateinit var gridLayout: GridLayout
-    private lateinit var resetButton: Button
-    private var gameId = "game123" // You can generate or fetch this dynamically
-    private var playerSymbol = "X"
-    private var opponentSymbol = "O"
-    private var isPlayerTurn = true
-    private var gameState = Array(9) { "" }
+    private lateinit var db: DatabaseReference
+    private var roomId: String = ""
+    private var playerName: String = ""
+    private var isPlayerX = true
+    private lateinit var statusText: TextView
+    private lateinit var grid: GridLayout
+    private var board = Array(9) { "" }
+    private var currentTurn = "X"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_online)
 
-        gridLayout = findViewById(R.id.gridLayout)
-        resetButton = findViewById(R.id.resetButton)
-        dbRef = FirebaseDatabase.getInstance().reference
+        db = FirebaseDatabase.getInstance().reference
 
-        initializeBoard()
-        listenToBoard()
+        val nameInput = findViewById<EditText>(R.id.nameInput)
+        val roomInput = findViewById<EditText>(R.id.roomInput)
+        val joinBtn = findViewById<Button>(R.id.joinBtn)
+        statusText = findViewById(R.id.statusText)
+        grid = findViewById(R.id.gridLayout)
 
-        resetButton.setOnClickListener {
-            resetGame()
+        // Join/create a room
+        joinBtn.setOnClickListener {
+            playerName = nameInput.text.toString().ifEmpty { "Player" }
+            roomId = roomInput.text.toString().ifEmpty { "defaultRoom" }
+            setupGameRoom()
         }
     }
 
-    private fun initializeBoard() {
-        gridLayout.removeAllViews()
-        for (i in 0 until 9) {
-            val button = Button(this).apply {
-                layoutParams = GridLayout.LayoutParams().apply {
-                    width = 0
-                    height = 0
-                    rowSpec = GridLayout.spec(i / 3, 1f)
-                    columnSpec = GridLayout.spec(i % 3, 1f)
-                }
-                text = ""
-                setOnClickListener {
-                    if (isPlayerTurn && text == "") {
-                        makeMove(i)
-                    }
-                }
+    private fun setupGameRoom() {
+        val gameRef = db.child("games").child(roomId)
+
+        gameRef.child("player1").get().addOnSuccessListener {
+            if (it.value == null) {
+                isPlayerX = true
+                gameRef.child("player1").setValue(playerName)
+            } else {
+                isPlayerX = false
+                gameRef.child("player2").setValue(playerName)
             }
-            gridLayout.addView(button)
+            listenForUpdates()
         }
     }
 
-    private fun makeMove(index: Int) {
-        gameState[index] = playerSymbol
-        updateFirebaseBoard()
-    }
+    private fun listenForUpdates() {
+        val gameRef = db.child("games").child(roomId)
 
-    private fun updateFirebaseBoard() {
-        dbRef.child("games").child(gameId).child("board").setValue(gameState.toList())
-        dbRef.child("games").child(gameId).child("turn").setValue(opponentSymbol)
-    }
-
-    private fun listenToBoard() {
-        dbRef.child("games").child(gameId).addValueEventListener(object : ValueEventListener {
+        gameRef.addValueEventListener(object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                val board = snapshot.child("board").getValue(List::class.java)
-                val turn = snapshot.child("turn").getValue(String::class.java)
-                if (board != null && board.size == 9) {
-                    for (i in board.indices) {
-                        gameState[i] = (board[i] ?: "").toString()
-                        val button = gridLayout.getChildAt(i) as Button
-                        button.text = gameState[i]
+                val boardList = snapshot.child("board").children.map { it.value?.toString() ?: "" }
+                if (boardList.size == 9) {
+                    board = boardList.toTypedArray()
+                    updateBoardUI()
+                }
+                currentTurn = snapshot.child("turn").getValue(String::class.java) ?: "X"
+                val winner = snapshot.child("winner").getValue(String::class.java) ?: ""
+                if (winner.isNotEmpty()) statusText.text = "Winner: $winner"
+            }
+
+            override fun onCancelled(error: DatabaseError) {}
+        })
+
+        setupBoardClickListeners(gameRef)
+    }
+
+    private fun setupBoardClickListeners(gameRef: DatabaseReference) {
+        for (i in 0 until grid.childCount) {
+            val cell = grid.getChildAt(i) as Button
+            cell.setOnClickListener {
+                if (board[i].isEmpty() && ((isPlayerX && currentTurn == "X") || (!isPlayerX && currentTurn == "O"))) {
+                    board[i] = if (isPlayerX) "X" else "O"
+                    currentTurn = if (currentTurn == "X") "O" else "X"
+
+                    gameRef.child("board").setValue(board.toList())
+                    gameRef.child("turn").setValue(currentTurn)
+
+                    val winner = checkWinner()
+                    if (winner.isNotEmpty()) {
+                        gameRef.child("winner").setValue(winner)
                     }
                 }
-                isPlayerTurn = (turn == playerSymbol)
-                checkForWin()
             }
-            override fun onCancelled(error: DatabaseError) {
-                Toast.makeText(this@OnlineActivity, "Database error", Toast.LENGTH_SHORT).show()
-            }
-        })
+        }
     }
 
-    private fun checkForWin() {
-        val winningPositions = arrayOf(
-            arrayOf(0, 1, 2), arrayOf(3, 4, 5), arrayOf(6, 7, 8),
-            arrayOf(0, 3, 6), arrayOf(1, 4, 7), arrayOf(2, 5, 8),
-            arrayOf(0, 4, 8), arrayOf(2, 4, 6)
+    private fun updateBoardUI() {
+        for (i in 0 until grid.childCount) {
+            val cell = grid.getChildAt(i) as Button
+            cell.text = board[i]
+        }
+    }
+
+    private fun checkWinner(): String {
+        val wins = arrayOf(
+            intArrayOf(0, 1, 2), intArrayOf(3, 4, 5), intArrayOf(6, 7, 8),
+            intArrayOf(0, 3, 6), intArrayOf(1, 4, 7), intArrayOf(2, 5, 8),
+            intArrayOf(0, 4, 8), intArrayOf(2, 4, 6)
         )
-        winningPositions.forEach { pos ->
-            if (gameState[pos[0]] == gameState[pos[1]] &&
-                gameState[pos[1]] == gameState[pos[2]] &&
-                gameState[pos[0]] != ""
-            ) {
-                Toast.makeText(this, "${gameState[pos[0]]} wins!", Toast.LENGTH_LONG).show()
-                resetButton.visibility = View.VISIBLE
-                return
+        for (line in wins) {
+            if (board[line[0]] == board[line[1]] && board[line[1]] == board[line[2]] && board[line[0]].isNotEmpty()) {
+                return board[line[0]]
             }
         }
-        if (gameState.none { it.isEmpty() }) {
-            Toast.makeText(this, "It's a draw!", Toast.LENGTH_LONG).show()
-            resetButton.visibility = View.VISIBLE
+        return ""
+        updateLeaderboard(checkWinner())
+    }
+
+    private fun updateLeaderboard(winner: String) {
+        if (winner == "Draw") return
+        val leaderboardRef = FirebaseDatabase.getInstance().reference.child("leaderboard")
+        leaderboardRef.child(winner).get().addOnSuccessListener {
+            val currentScore = it.value?.toString()?.toIntOrNull() ?: 0
+            leaderboardRef.child(winner).setValue(currentScore + 1)
         }
     }
 
-    private fun resetGame() {
-        gameState.fill("")
-        dbRef.child("games").child(gameId).child("board").setValue(gameState.toList())
-        dbRef.child("games").child(gameId).child("turn").setValue("X")
-        resetButton.visibility = View.INVISIBLE
-    }
 }

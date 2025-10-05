@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "446328692681",
+    "firebase_url": "https://ice6-79deb-default-rtdb.europe-west1.firebasedatabase.app",
+    "project_id": "ice6-79deb",
+    "storage_bucket": "ice6-79deb.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:446328692681:android:6edaff00251256dd769218",
+        "android_client_info": {
+          "package_name": "com.example.xando"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAG_VRtPlklw3_HZqLiTQu4kyZTVBCAmEc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

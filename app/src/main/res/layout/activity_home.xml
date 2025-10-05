@@ -27,4 +27,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="Solo" />
+    <Button
+        android:id="@+id/leaderboardBtn"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Leaderboard" />
 </LinearLayout>

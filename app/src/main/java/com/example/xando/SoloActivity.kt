@@ -1,166 +1,143 @@
 package com.example.xando
 
 import android.os.Bundle
-import android.view.View
 import android.widget.Button
 import android.widget.GridLayout
-import android.widget.Toast
-import androidx.activity.enableEdgeToEdge
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
+import com.google.firebase.database.FirebaseDatabase
+import kotlin.math.max
+import kotlin.math.min
 
 class SoloActivity : AppCompatActivity() {
 
-    private lateinit var gridLayout: GridLayout
-    private lateinit var resetButton: Button
-    private var gameState = Array(9) { "" }
-    private var playerTurn = true // true = Player (X), false = AI (O)
+    private lateinit var grid: GridLayout
+    private lateinit var statusText: TextView
+    private var board = Array(9) { "" }
     private var gameOver = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         setContentView(R.layout.activity_solo)
 
-        gridLayout = findViewById(R.id.gridLayout)
-        resetButton = findViewById(R.id.resetButton)
+        grid = findViewById(R.id.gridLayout)
+        statusText = findViewById(R.id.statusText)
 
-        initializeBoard()
-
-        resetButton.setOnClickListener {
-            initializeBoard()
-            resetButton.visibility = View.INVISIBLE
-            gameState.fill("")
-            gameOver = false
-            playerTurn = true
-            Toast.makeText(this, "Player 1's turn (X)", Toast.LENGTH_SHORT).show()
-        }
+        setupBoardClickListeners()
     }
 
-    private fun initializeBoard() {
-        gridLayout.removeAllViews()
-        for (i in 0 until 9) {
-            val button = Button(this).apply {
-                layoutParams = GridLayout.LayoutParams().apply {
-                    width = 0
-                    height = 0
-                    rowSpec = GridLayout.spec(i / 3, 1f)
-                    columnSpec = GridLayout.spec(i % 3, 1f)
+    private fun setupBoardClickListeners() {
+        for (i in 0 until grid.childCount) {
+            val cell = grid.getChildAt(i) as Button
+            val index = i
+            cell.setOnClickListener {
+                if (board[index].isEmpty() && !gameOver) {
+                    board[index] = "X"
+                    updateBoardUI()
+                    val winner = checkWinner()
+                    if (winner.isNotEmpty()) {
+                        statusText.text = "Winner: $winner"
+                        gameOver = true
+                    } else {
+                        aiMove()
+                    }
                 }
-                text = ""
-                setOnClickListener { playGame(this, i) }
             }
-            gridLayout.addView(button)
         }
-    }
-
-    private fun playGame(button: Button, cellIndex: Int) {
-        if (gameOver || gameState[cellIndex].isNotEmpty()) {
-            Toast.makeText(this, "Invalid move", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        gameState[cellIndex] = "X"
-        button.text = "X"
-        playerTurn = false
-
-        if (checkForWin()) return
-
-        aiMove()
     }
 
     private fun aiMove() {
-        if (gameOver) return
-
-        val bestMove = minimax(gameState, false).first
-        if (bestMove == -1) return
-
-        val button = gridLayout.getChildAt(bestMove) as Button
-        gameState[bestMove] = "O"
-        button.text = "O"
-        playerTurn = true
-
-        checkForWin()
-    }
-
-    private fun checkForWin(): Boolean {
-        val winningPositions = arrayOf(
-            arrayOf(0, 1, 2), arrayOf(3, 4, 5), arrayOf(6, 7, 8),
-            arrayOf(0, 3, 6), arrayOf(1, 4, 7), arrayOf(2, 5, 8),
-            arrayOf(0, 4, 8), arrayOf(2, 4, 6)
-        )
-
-        for (pos in winningPositions) {
-            if (gameState[pos[0]] == gameState[pos[1]] &&
-                gameState[pos[1]] == gameState[pos[2]] &&
-                gameState[pos[0]] != "") {
-                showToast("${gameState[pos[0]]} has won")
+        val bestMove = findBestMove()
+        if (bestMove != -1) {
+            board[bestMove] = "O"
+            updateBoardUI()
+            val winner = checkWinner()
+            if (winner.isNotEmpty()) {
+                statusText.text = "Winner: $winner"
                 gameOver = true
-                resetButton.visibility = View.VISIBLE
-                return true
             }
         }
+    }
 
-        if (gameState.none { it.isEmpty() }) {
-            showToast("It's a draw")
-            gameOver = true
-            resetButton.visibility = View.VISIBLE
-            return true
+    private fun updateBoardUI() {
+        for (i in 0 until grid.childCount) {
+            val cell = grid.getChildAt(i) as Button
+            cell.text = board[i]
         }
-
-        return false
     }
 
-    private fun showToast(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-    }
-
-    private fun minimax(state: Array<String>, isMaximizing: Boolean): Pair<Int, Int> {
-        //pulls the game state (array)
-        val availableMoves = state.indices.filter { state[it] == "" }
-
-        if (isWinner(state, "X")) return Pair(-1, -10)
-        if (isWinner(state, "O")) return Pair(-1, 10)
-        if (availableMoves.isEmpty()) return Pair(-1, 0)
-
-        var bestMove = -1
-        //is maximizing determines the best move (if theres a block next to it whihc is empty)
-        var bestScore = if (isMaximizing) Int.MIN_VALUE else Int.MAX_VALUE
-        //min value is closest block, max value would be the next closest block not filled in the array
-        for (move in availableMoves) {
-            state[move] = if (isMaximizing) "O" else "X"
-            val score = minimax(state, !isMaximizing).second
-            state[move] = ""
-            //sets the score to the lowest
-            if (isMaximizing) {
-                if (score > bestScore) {
-                    bestScore = score
-                    bestMove = move
-                }
-                //sets it further away
-            } else {
-                if (score < bestScore) {
-                    bestScore = score
-                    bestMove = move
-                }
-            }
-        }
-        //NOTE - this doesnt simulate playing on the board even if it may look like it, its just analysing the array
-        // you will notice it moves to the next index in the array instead of moving down a row
-        // this works fine to simulate another player, however it does not pose any difficulty
-        return Pair(bestMove, bestScore)
-    }
-
-    //checks for winner based on player moves/ ai moves across pre defined array sequences
-    private fun isWinner(state: Array<String>, player: String): Boolean {
-        val winningPositions = arrayOf(
-            arrayOf(0, 1, 2), arrayOf(3, 4, 5), arrayOf(6, 7, 8),
-            arrayOf(0, 3, 6), arrayOf(1, 4, 7), arrayOf(2, 5, 8),
-            arrayOf(0, 4, 8), arrayOf(2, 4, 6)
+    private fun checkWinner(): String {
+        val wins = arrayOf(
+            intArrayOf(0, 1, 2), intArrayOf(3, 4, 5), intArrayOf(6, 7, 8),
+            intArrayOf(0, 3, 6), intArrayOf(1, 4, 7), intArrayOf(2, 5, 8),
+            intArrayOf(0, 4, 8), intArrayOf(2, 4, 6)
         )
-        return winningPositions.any { pos ->
-            state[pos[0]] == player && state[pos[1]] == player && state[pos[2]] == player
+        for (line in wins) {
+            if (board[line[0]] == board[line[1]] &&
+                board[line[1]] == board[line[2]] &&
+                board[line[0]].isNotEmpty()
+            ) {
+                return board[line[0]]
+            }
+        }
+        return if (board.none { it.isEmpty() }) "Draw" else ""
+        updateLeaderboard(checkWinner())
+    }
+
+    // ----- Minimax AI -----
+    private fun minimax(depth: Int, isMax: Boolean): Int {
+        val winner = checkWinner()
+        if (winner == "X") return -10 + depth
+        if (winner == "O") return 10 - depth
+        if (winner == "Draw") return 0
+
+        if (isMax) {
+            var best = Int.MIN_VALUE
+            for (i in board.indices) {
+                if (board[i].isEmpty()) {
+                    board[i] = "O"
+                    best = max(best, minimax(depth + 1, false))
+                    board[i] = ""
+                }
+            }
+            return best
+        } else {
+            var best = Int.MAX_VALUE
+            for (i in board.indices) {
+                if (board[i].isEmpty()) {
+                    board[i] = "X"
+                    best = min(best, minimax(depth + 1, true))
+                    board[i] = ""
+                }
+            }
+            return best
         }
     }
+
+    private fun findBestMove(): Int {
+        var bestVal = Int.MIN_VALUE
+        var bestMove = -1
+        for (i in board.indices) {
+            if (board[i].isEmpty()) {
+                board[i] = "O"
+                val moveVal = minimax(0, false)
+                board[i] = ""
+                if (moveVal > bestVal) {
+                    bestMove = i
+                    bestVal = moveVal
+                }
+            }
+        }
+        return bestMove
+    }
+
+    private fun updateLeaderboard(winner: String) {
+        if (winner == "Draw") return
+        val leaderboardRef = FirebaseDatabase.getInstance().reference.child("leaderboard")
+        leaderboardRef.child(winner).get().addOnSuccessListener {
+            val currentScore = it.value?.toString()?.toIntOrNull() ?: 0
+            leaderboardRef.child(winner).setValue(currentScore + 1)
+        }
+    }
+
 }

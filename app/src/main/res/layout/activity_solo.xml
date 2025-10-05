@@ -1,35 +1,33 @@
-<?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/main"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    tools:context=".SoloActivity">
+    android:gravity="center"
+    android:padding="16dp">
+
+    <TextView
+        android:id="@+id/statusText"
+        android:text="Your Turn"
+        android:textSize="18sp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"/>
 
     <GridLayout
         android:id="@+id/gridLayout"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_margin="16dp"
-        android:background="@android:color/darker_gray"
-        android:columnCount="3"
-        android:rowCount="3"
-        app:layout_constraintBottom_toTopOf="@+id/resetButton"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent">
-    </GridLayout>
-
-    <Button
-        android:id="@+id/resetButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:visibility="invisible"
-        android:text="Reset Game"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="@+id/gridLayout"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        android:columnCount="3"
+        android:rowCount="3"
+        android:layout_marginTop="16dp">
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+        <Button android:layout_width="100dp" android:layout_height="100dp"/>
+        <Button android:layout_width="100dp" android:layout_height="100dp"/>
+        <Button android:layout_width="100dp" android:layout_height="100dp"/>
+        <Button android:layout_width="100dp" android:layout_height="100dp"/>
+        <Button android:layout_width="100dp" android:layout_height="100dp"/>
+        <Button android:layout_width="100dp" android:layout_height="100dp"/>
+        <Button android:layout_width="100dp" android:layout_height="100dp"/>
+        <Button android:layout_width="100dp" android:layout_height="100dp"/>
+        <Button android:layout_width="100dp" android:layout_height="100dp"/>
+    </GridLayout>
+</LinearLayout>

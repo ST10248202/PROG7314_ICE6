@@ -47,4 +47,10 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
+
+    // Firebase BoM (version manager)
+    implementation(platform("com.google.firebase:firebase-bom:33.6.0"))
+
+    // Firebase Realtime Database
+    implementation("com.google.firebase:firebase-database")
 }

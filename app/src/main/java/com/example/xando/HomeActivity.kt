@@ -32,5 +32,17 @@ class HomeActivity : AppCompatActivity() {
         onlineBtn.setOnClickListener {
             startActivity(Intent(this, SoloActivity::class.java))
         }
+
+        val soloBtn = findViewById<Button>(R.id.SoloButton)
+        soloBtn.setOnClickListener {
+            startActivity(Intent(this, SoloActivity::class.java))
+        }
+
+        val leaderboardBtn = findViewById<Button>(R.id.leaderboardBtn)
+        leaderboardBtn.setOnClickListener {
+            startActivity(Intent(this, LeaderboardActivity::class.java))
+        }
+
+
     }
 }
